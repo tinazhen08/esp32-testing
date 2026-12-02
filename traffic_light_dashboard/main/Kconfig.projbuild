@@ -1,0 +1,15 @@
+menu "Traffic Light Wi-Fi Configuration"
+
+config TRAFFIC_WIFI_SSID
+    string "Wi-Fi SSID"
+    default ""
+    help
+        SSID of the 2.4 GHz Wi-Fi network for the ESP32.
+
+config TRAFFIC_WIFI_PASSWORD
+    string "Wi-Fi password"
+    default ""
+    help
+        Password for the Wi-Fi network.
+
+endmenu
