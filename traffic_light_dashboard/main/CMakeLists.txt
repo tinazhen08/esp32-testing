@@ -1,3 +1,20 @@
-idf_component_register(SRCS
+idf_component_register(SRCS "main.c" "wifi.c"
                        INCLUDE_DIRS "."
-                       REQUIRES esp_driver_gpio esp_event esp_netif esp_wifi nvs_flash)
+                       REQUIRES esp_driver_gpio esp_event esp_netif esp_wifi nvs_flash mqtt)
+
+set(ENV_FILE "${CMAKE_SOURCE_DIR}/.env")
+if(EXISTS "${ENV_FILE}")
+    file(STRINGS "${ENV_FILE}" ENV_LINES)
+    foreach(LINE ${ENV_LINES})
+        if(NOT "${LINE}" MATCHES "^[ \t]*$" AND NOT "${LINE}" MATCHES "^[ \t]*#")
+            string(REGEX MATCH "^([^=]+)=(.*)$" _ "${LINE}")
+            set(VAR_NAME "${CMAKE_MATCH_1}")
+            set(VAR_VALUE "${CMAKE_MATCH_2}")
+            string(STRIP "${VAR_NAME}" VAR_NAME)
+            string(STRIP "${VAR_VALUE}" VAR_VALUE)
+            target_compile_definitions(${COMPONENT_LIB} PRIVATE ${VAR_NAME}="${VAR_VALUE}")
+        endif()
+    endforeach()
+else()
+    message(FATAL_ERROR "Missing .env file at ${ENV_FILE}. Please create it with WIFI_SSID and WIFI_PASS.")
+endif()
