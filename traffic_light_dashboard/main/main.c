@@ -11,7 +11,7 @@
 #define GREEN_MS 4000
 #define YELLOW_MS 1500
 #define ALL_RED_MS 1000
-#define BROKER_URI "mqtt://100.101.76.246:1883"
+#define BROKER_URI "mqtt://100.101.77.94:1883"
 #define TOPIC "traffic/status"
 
 static const char *TAG = "traffic_lights";

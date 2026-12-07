@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ESP32 Traffic Light Dashboard</title>
     <style>
       body {
@@ -12,8 +13,33 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        height: 100vh;
+        min-height: 100vh;
         margin: 0;
+      }
+      .header {
+        text-align: center;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: #1e1e1e;
+        padding: 6px 14px;
+        border-radius: 99px;
+        font-size: 0.85rem;
+        color: #aaa;
+        border: 1px solid #333;
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #ff3b30;
+        transition: 0.3s;
+      }
+      .dot.online {
+        background: #34c759;
+        box-shadow: 0 0 8px #34c759;
       }
       .intersection {
         display: flex;
@@ -22,13 +48,23 @@
       }
       .light-box {
         background: #222;
-        padding: 20px;
+        padding: 20px 28px;
         border-radius: 16px;
         display: flex;
         flex-direction: column;
         gap: 15px;
         align-items: center;
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+        border: 1px solid #2e2e2e;
+      }
+      .light-box h3 {
+        margin: 0;
+      }
+      .pins {
+        font-size: 0.72rem;
+        color: #777;
+        margin-top: -10px;
+        font-family: monospace;
       }
       .bulb {
         width: 70px;
@@ -49,53 +85,138 @@
         background: #34c759;
         box-shadow: 0 0 25px #34c759;
       }
+      .timer-track {
+        width: 100%;
+        height: 4px;
+        background: #333;
+        border-radius: 2px;
+        overflow: hidden;
+        margin-top: 4px;
+      }
+      .timer-bar {
+        height: 100%;
+        width: 0%;
+        background: #fff;
+      }
       #raw-status {
         color: #aaa;
         font-family: monospace;
-        font-size: 1.1rem;
+        font-size: 1.05rem;
+        background: #1a1a1a;
+        padding: 10px 18px;
+        border-radius: 8px;
+        border: 1px solid #2a2a2a;
       }
     </style>
   </head>
   <body>
-    <h1>ESP32 Traffic Controller</h1>
+    <div class="header">
+      <h1>ESP32 Traffic Controller</h1>
+      <div class="badge">
+        <span id="server-dot" class="dot"></span>
+        <span id="server-text">Server Disconnected</span>
+      </div>
+    </div>
+
     <div class="intersection">
       <div class="light-box">
         <h3>Light 1</h3>
+        <span class="pins">R:25 Y:33 G:32</span>
         <div id="l1-red" class="bulb red"></div>
         <div id="l1-yellow" class="bulb yellow"></div>
         <div id="l1-green" class="bulb green"></div>
+        <div class="timer-track"><div id="l1-bar" class="timer-bar"></div></div>
       </div>
+
       <div class="light-box">
         <h3>Light 2</h3>
+        <span class="pins">R:14 Y:27 G:26</span>
         <div id="l2-red" class="bulb red"></div>
         <div id="l2-yellow" class="bulb yellow"></div>
         <div id="l2-green" class="bulb green"></div>
+        <div class="timer-track"><div id="l2-bar" class="timer-bar"></div></div>
       </div>
     </div>
+
     <div id="raw-status">Waiting for ESP32...</div>
 
     <script src="/socket.io/socket.io.js"></script>
     <script>
       const socket = io();
       const rawStatus = document.getElementById("raw-status");
+      const serverDot = document.getElementById("server-dot");
+      const serverText = document.getElementById("server-text");
 
-      function setLight(prefix, color) {
+      // Match #define timings from main.c
+      const TIMINGS = {
+        green: 4000,
+        yellow: 1500,
+        allRed: 1000,
+        red: 6500, // 4000 (other green) + 1500 (other yellow) + 1000 (all red)
+      };
+
+      const COLORS = {
+        red: "#ff3b30",
+        yellow: "#ffcc00",
+        green: "#34c759",
+      };
+
+      socket.on("connect", () => {
+        serverDot.classList.add("online");
+        serverText.textContent = "Socket.IO Connected";
+      });
+
+      socket.on("disconnect", () => {
+        serverDot.classList.remove("online");
+        serverText.textContent = "Server Disconnected";
+      });
+
+      function setLight(prefix, color, durationMs) {
         ["red", "yellow", "green"].forEach((c) => {
           document
             .getElementById(`${prefix}-${c}`)
             .classList.toggle("on", c === color);
         });
+
+        // Animate countdown bar
+        const bar = document.getElementById(`${prefix}-bar`);
+        bar.style.transition = "none";
+        bar.style.width = "100%";
+        bar.style.background = COLORS[color];
+
+        // Force browser reflow before starting shrink animation
+        void bar.offsetWidth;
+        bar.style.transition = `width ${durationMs}ms linear`;
+        bar.style.width = "0%";
       }
 
       socket.on("traffic-update", (msg) => {
         rawStatus.textContent = msg;
-        if (msg.includes("Light 1: GREEN")) setLight("l1", "green");
-        if (msg.includes("Light 1: YELLOW")) setLight("l1", "yellow");
-        if (msg.includes("Light 1: RED")) setLight("l1", "red");
 
-        if (msg.includes("Light 2: GREEN")) setLight("l2", "green");
-        if (msg.includes("Light 2: YELLOW")) setLight("l2", "yellow");
-        if (msg.includes("Light 2: RED")) setLight("l2", "red");
+        const isAllRed =
+          msg.includes("Light 1: RED") && msg.includes("Light 2: RED");
+
+        if (msg.includes("Light 1: GREEN"))
+          setLight("l1", "green", TIMINGS.green);
+        if (msg.includes("Light 1: YELLOW"))
+          setLight("l1", "yellow", TIMINGS.yellow);
+        if (msg.includes("Light 1: RED")) {
+          // Only reset Light 1's red timer when it first turns red (when Light 2 turns green)
+          if (msg.includes("Light 2: GREEN"))
+            setLight("l1", "red", TIMINGS.red);
+          else if (isAllRed) setLight("l1", "red", TIMINGS.allRed);
+        }
+
+        if (msg.includes("Light 2: GREEN"))
+          setLight("l2", "green", TIMINGS.green);
+        if (msg.includes("Light 2: YELLOW"))
+          setLight("l2", "yellow", TIMINGS.yellow);
+        if (msg.includes("Light 2: RED")) {
+          // Only reset Light 2's red timer when it first turns red (when Light 1 turns green)
+          if (msg.includes("Light 1: GREEN"))
+            setLight("l2", "red", TIMINGS.red);
+          else if (isAllRed) setLight("l2", "red", TIMINGS.allRed);
+        }
       });
     </script>
   </body>
