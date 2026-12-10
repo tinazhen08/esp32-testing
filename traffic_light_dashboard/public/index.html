@@ -147,12 +147,11 @@
       const serverDot = document.getElementById("server-dot");
       const serverText = document.getElementById("server-text");
 
-      // Match #define timings from main.c
       const TIMINGS = {
         green: 4000,
         yellow: 1500,
         allRed: 1000,
-        red: 6500, // 4000 (other green) + 1500 (other yellow) + 1000 (all red)
+        red: 6500,
       };
 
       const COLORS = {
@@ -178,13 +177,11 @@
             .classList.toggle("on", c === color);
         });
 
-        // Animate countdown bar
         const bar = document.getElementById(`${prefix}-bar`);
         bar.style.transition = "none";
         bar.style.width = "100%";
         bar.style.background = COLORS[color];
 
-        // Force browser reflow before starting shrink animation
         void bar.offsetWidth;
         bar.style.transition = `width ${durationMs}ms linear`;
         bar.style.width = "0%";
@@ -201,7 +198,6 @@
         if (msg.includes("Light 1: YELLOW"))
           setLight("l1", "yellow", TIMINGS.yellow);
         if (msg.includes("Light 1: RED")) {
-          // Only reset Light 1's red timer when it first turns red (when Light 2 turns green)
           if (msg.includes("Light 2: GREEN"))
             setLight("l1", "red", TIMINGS.red);
           else if (isAllRed) setLight("l1", "red", TIMINGS.allRed);
@@ -212,7 +208,6 @@
         if (msg.includes("Light 2: YELLOW"))
           setLight("l2", "yellow", TIMINGS.yellow);
         if (msg.includes("Light 2: RED")) {
-          // Only reset Light 2's red timer when it first turns red (when Light 1 turns green)
           if (msg.includes("Light 1: GREEN"))
             setLight("l2", "red", TIMINGS.red);
           else if (isAllRed) setLight("l2", "red", TIMINGS.allRed);
